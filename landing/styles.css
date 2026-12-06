@@ -297,3 +297,10 @@ textarea{min-height:96px; resize:vertical}
 /* a card grid that follows a section head directly, and a list that follows another block */
 .pk-group.first{margin-top:0}
 .svc-grid.second{margin-top:56px}
+
+/* hero: intro text and actions start on the same line; stacked buttons share one width */
+.hero-foot{align-items:start}
+.hero-foot .lead{padding-top:8px}
+.hero-actions{align-items:stretch; gap:26px}
+.hero-actions .cta{justify-content:space-between}
+.hero-actions .link{align-self:flex-start}
