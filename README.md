@@ -13,8 +13,19 @@ npm run typecheck  # tsc --noEmit
 
 ## Temporary landing page
 
-Until the full site is ready, the live domain serves a single-page landing page from `landing/`
-(plain HTML, CSS and JS, same palette and type as the design). It builds into the same `dist/`
+Until the full site is ready, the live domain serves a small static site from `landing/`
+(plain HTML, CSS and JS, same palette and type as the design). It has three pages:
+
+| Page | File |
+| --- | --- |
+| Home | `landing/index.html` |
+| Game development (with the showreel) | `landing/game-development/index.html` |
+| Product & AI engineering | `landing/product-ai/index.html` |
+
+Styles are in `landing/styles.css` and behaviour in `landing/site.js`. The head, header, contact
+form and footer are shared: they live in `landing/partials/` and each page pulls them in with
+`<!-- @include name -->` (handled by `landing/vite.config.js`). To add a page, create its
+`index.html` in a new folder and add it to the `input` list in that config. It builds into the same `dist/`
 folder as the full site, so the host only needs its build command switched when the full site is ready.
 
 ```bash
