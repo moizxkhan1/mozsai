@@ -56,8 +56,8 @@ a{color:inherit}
 .top{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:var(--paper); border-bottom:1px solid transparent; transition:border-color .2s}
 .top.scrolled{border-bottom-color:var(--rule)}
 .top .wrap{display:flex; align-items:center; justify-content:space-between; gap:24px; padding-block:18px}
-.logo{font-stretch:125%; font-weight:850; font-size:20px; letter-spacing:.02em; text-decoration:none; white-space:nowrap}
-.logo b{color:var(--rust); font-weight:inherit}
+.logo{display:block; flex:none; line-height:0; text-decoration:none}
+.logo img{display:block; height:34px; width:auto}
 .nav{display:flex; gap:28px; font-size:14px; font-weight:600}
 .nav a{text-decoration:none} .nav a:hover{color:var(--rust)}
 .menu-btn{display:none; background:none; border:0; font:600 14px var(--font); color:var(--ink); cursor:pointer; padding:6px 0}
@@ -82,10 +82,13 @@ a{color:inherit}
 .reel-frame{position:relative; aspect-ratio:16/9; max-width:100%; background:#000; overflow:hidden}
 .reel-frame video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block}
 .reel-ctrl{position:absolute; right:16px; bottom:16px; display:flex; gap:8px}
-.reel-ctrl button{background:rgba(22,21,20,.72); color:var(--night-ink); border:1px solid var(--rule-night); font:600 13px var(--font); padding:8px 12px; cursor:pointer; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px)}
+.reel-ctrl button{display:inline-flex; align-items:center; gap:8px; min-height:36px; min-width:36px; background:rgba(22,21,20,.72); color:var(--night-ink); border:1px solid var(--rule-night); font:600 13px var(--font); padding:0 12px 0 10px; cursor:pointer; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px)}
 .reel-ctrl button:hover{border-color:var(--night-ink)}
+.reel-ctrl svg{width:16px; height:16px; flex:none}
+.reel-lbl{line-height:1}
+.reel-ctrl button[aria-pressed="true"] .ico-off,.reel-ctrl button[aria-pressed="false"] .ico-on{display:none}
 .reel-cap{display:flex; justify-content:space-between; gap:16px; padding-top:14px; font-size:13px; font-weight:600}
-@media (max-width:560px){.reel{margin-bottom:40px} .reel-ctrl{right:10px; bottom:10px} .reel-ctrl button{padding:7px 10px; font-size:12px}}
+@media (max-width:560px){.reel{margin-bottom:40px} .reel-ctrl{right:10px; bottom:10px} .reel-ctrl button{padding:0 10px 0 8px; gap:6px; font-size:12px}}
 
 /* stats band + marquee */
 .stats{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-top:1px solid var(--rule-night)}
@@ -97,10 +100,13 @@ a{color:inherit}
 @media (max-width:720px){.stats{grid-template-columns:1fr} .stat + .stat{padding-left:0; border-left:0; border-top:1px solid var(--rule-night)} .stat{padding:22px 0}}
 .marquee-head{margin-top:56px; display:flex; justify-content:space-between; gap:16px; padding-bottom:16px; border-bottom:1px solid var(--rule-night)}
 .marquee{overflow:hidden; padding-block:22px; border-bottom:1px solid var(--rule-night); mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-.track{display:flex; gap:56px; width:max-content; animation:slide 48s linear infinite}
+.track{display:flex; align-items:center; gap:56px; width:max-content; animation:slide 72s linear infinite}
+.track img{display:block; width:auto; flex:none; filter:brightness(0) invert(1); opacity:.78}
 .marquee:hover .track{animation-play-state:paused}
 .track span{font-stretch:80%; font-weight:700; font-size:22px; text-transform:uppercase; white-space:nowrap; color:var(--night-ink)}
-.track span:nth-child(3n+2){font-style:italic; font-stretch:100%; font-weight:500; text-transform:none; color:var(--night-mute)}
+.track span.boxed{font-stretch:100%; font-size:17px; letter-spacing:.14em; padding:7px 10px 7px 13px; border:1.5px solid currentColor}
+.track span.marked{display:inline-flex; align-items:center; gap:10px; font-stretch:100%; font-size:21px; font-weight:650; text-transform:none; letter-spacing:-.01em}
+.track span.alt{font-style:italic; font-stretch:100%; font-weight:500; text-transform:none; color:var(--night-mute)}
 @keyframes slide{to{transform:translateX(-50%)}}
 
 /* section heads */

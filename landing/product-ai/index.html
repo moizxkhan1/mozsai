@@ -7,6 +7,7 @@
 <meta name="description" content="MOZS.AI builds MVPs, web apps and AI agents for founders and working teams. Fixed-scope packages, tested on your real cases, with your staff approving anything important.">
 <meta property="og:title" content="Product and AI engineering | MOZS.AI">
 <meta property="og:description" content="MVPs, web apps and AI agents for founders and working teams, tested on your real cases before they go live.">
+<meta property="og:image" content="/media/product-ai-reel-poster.jpg">
 <!-- @include head -->
 </head>
 <body>
@@ -15,20 +16,39 @@
 <main>
 <section class="wrap hero" id="hero">
   <span class="kicker">Product &amp; AI engineering</span>
-  <h1 class="display">Launch your product. Hand the repetitive work to an <span class="r">AI</span> agent.</h1>
+  <h1 class="display">We build MVPs, web apps and <span class="r">AI</span> agents</h1>
   <div class="rule"></div>
   <div class="hero-foot">
-    <p class="lead">We build MVPs, web apps and AI agents for founders and working teams. You can start with a single automation or hand us the whole product.</p>
+    <p class="lead">We work with founders launching something new and with teams that have repetitive work to hand over. You can start with a single automation or hand us the whole product.</p>
     <div class="hero-actions">
       <a class="cta" href="#contact">Book a free discovery call <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
-      <a class="link" href="#packages">See the packages</a>
+      <a class="link" href="#reel">Watch the reel</a>
     </div>
   </div>
 </section>
 
-<section class="night band" id="proof">
+<section class="night band" id="reel">
   <div class="wrap">
-    <p class="statement">Our AI lead has built agents that <em>handle thousands of customer conversations every week</em>, and taken products from idea to launch.</p>
+    <figure class="reel">
+      <div class="reel-frame">
+        <video id="reelVideo" muted loop playsinline preload="none" poster="/media/product-ai-reel-poster.jpg" aria-label="MOZS.AI product and AI reel"
+               data-src-sm="/media/product-ai-reel.mp4" data-src-lg="/media/product-ai-reel.mp4"></video>
+        <div class="reel-ctrl">
+          <button type="button" id="reelPlay" aria-pressed="false">
+            <svg class="ico-on" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5.5 3v10M10.5 3v10"/></svg>
+            <svg class="ico-off" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z"/></svg>
+            <span class="reel-lbl">Play</span>
+          </button>
+          <button type="button" id="reelSound" aria-pressed="false">
+            <svg class="ico-on" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z"/><path d="M10.5 6a2.8 2.8 0 0 1 0 4M12.3 4a5.6 5.6 0 0 1 0 8"/></svg>
+            <svg class="ico-off" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z"/><path d="M10.5 6l4 4M14.5 6l-4 4"/></svg>
+            <span class="reel-lbl">Unmute</span>
+          </button>
+        </div>
+      </div>
+      <figcaption class="reel-cap"><span>Product &amp; AI reel</span><span class="mute">65 seconds</span></figcaption>
+    </figure>
+    <p class="statement">Our AI agents handle <em>thousands of customer conversations</em> a week.</p>
     <div class="credits">
       <span class="kicker">Companies and products our team has worked on</span>
       <div class="chips"><span>Postscript</span><span>Tangible</span><span>FundAtlas</span><span>AGM</span><span>eDoula</span><span>Hey Dividend</span></div>
@@ -40,6 +60,7 @@
   <div class="sec-head">
     <span class="kicker">Who we work with</span>
     <h2 class="display h2">Three kinds of project we take on</h2>
+    <p class="lead mute">There's a package for each of them. <a class="link" href="#packages">See the packages</a></p>
   </div>
   <div class="ways">
     <div><h3>A product to launch</h3><p>You have the idea, and maybe a design or a rough prototype. You need a first version that real users can sign up to and pay for.</p></div>
