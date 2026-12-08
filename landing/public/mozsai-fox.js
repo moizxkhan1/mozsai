@@ -1,4 +1,4 @@
-/*! MOZSAI fox mascot: a small 3D fox that sits in the corner of a page.
+/*! Moxy, the MOZSAI fox mascot: a small 3D fox that sits in the corner of a page.
  *
  *  Add it with one tag, anywhere in the page:
  *    <script src="mozsai-fox.js" defer></script>
@@ -13,7 +13,7 @@
  *    data-three="…"        where to load three.js r128 from, if you host it yourself
  *
  *  From your own code:
- *    MozsaiFox.play('wave')   wave, jump, spin, nod, shake, think, celebrate, music, sleep, or 'random'
+ *    MozsaiFox.play('wave')   wave, jump, spin, nod, shake, think, celebrate, music, scratch, sleep, or 'random'
  *    MozsaiFox.music(true) / MozsaiFox.music(false)   keep the music move going, e.g. while a video plays with sound
  *    MozsaiFox.say('Hello')   show a short thought bubble above the fox
  *    MozsaiFox.hide() / MozsaiFox.show()
@@ -43,14 +43,15 @@
     three: ds.three || 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
   };
   var THOUGHTS = [
-    'Do clouds have a favourite shape?', 'I should learn to whistle.', 'Is it snack time yet?',
-    'I wonder what the moon smells like.', 'Tails are underrated.', 'Did I leave the den light on?',
-    'Today feels like a soup day.', 'I could go for a nap. Or two.', 'Note to self: chase fewer leaves.',
-    'Are my ears on straight?', 'Somewhere, a blueberry is waiting for me.', 'I bet I could outrun a bicycle.',
-    'Still thinking about that butterfly.', 'Mondays smell different.', 'One day I will catch my own tail.',
-    'Snow is just very quiet rain.', 'I like it here.'
+    'Moxy likes it here.', 'Moxy wonders if clouds have a favourite shape.', 'Moxy should learn to whistle.',
+    'Is it snack time yet?', 'Moxy wonders what the moon smells like.', 'Tails are underrated.',
+    'Did Moxy leave the den light on?', 'Today feels like a soup day.', 'Moxy could go for a nap. Or two.',
+    'Note to self: chase fewer leaves.', "Are Moxy's ears on straight?", 'Somewhere, a blueberry is waiting for Moxy.',
+    'Moxy bets Moxy could outrun a bicycle.', 'Still thinking about that butterfly.', 'Mondays smell different.',
+    "One day Moxy will catch Moxy's own tail.", 'Snow is just very quiet rain.', 'Moxy is having a good day.',
+    'Moxy heard something. It was Moxy.'
   ];
-  var MOVES = ['wave', 'jump', 'spin', 'nod', 'shake', 'think', 'celebrate', 'music'];
+  var MOVES = ['wave', 'jump', 'spin', 'nod', 'shake', 'think', 'celebrate', 'music', 'scratch'];
   function store(kind, key, val) {            // storage can be missing or blocked; the fox works without it
     try { var s = window[kind]; if (val === undefined) return s.getItem(key); if (val === null) s.removeItem(key); else s.setItem(key, val); } catch (e) {}
     return null;
@@ -102,12 +103,12 @@
     document.head.appendChild(st);
     root = document.createElement('div'); root.className = 'mzfox' + (away ? ' is-away' : ''); root.setAttribute('data-side', CFG.side);
     canvas = document.createElement('canvas'); canvas.setAttribute('aria-hidden', 'true');
-    hitBtn = document.createElement('button'); hitBtn.type = 'button'; hitBtn.className = 'mzfox-hit'; hitBtn.setAttribute('aria-label', 'MOZSAI fox mascot. Press for a trick.');
-    closeBtn = document.createElement('button'); closeBtn.type = 'button'; closeBtn.className = 'mzfox-x'; closeBtn.setAttribute('aria-label', 'Put the fox away'); closeBtn.textContent = '✕';
+    hitBtn = document.createElement('button'); hitBtn.type = 'button'; hitBtn.className = 'mzfox-hit'; hitBtn.setAttribute('aria-label', 'Moxy, the MOZSAI fox. Press for a trick.');
+    closeBtn = document.createElement('button'); closeBtn.type = 'button'; closeBtn.className = 'mzfox-x'; closeBtn.setAttribute('aria-label', 'Put Moxy away'); closeBtn.textContent = '✕';
     bubble = document.createElement('div'); bubble.className = 'mzfox-say'; bubble.setAttribute('aria-hidden', 'true'); bubble.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><b></b>';
     root.appendChild(canvas); root.appendChild(hitBtn); root.appendChild(closeBtn); root.appendChild(bubble);
     tabBtn = document.createElement('button'); tabBtn.type = 'button'; tabBtn.className = 'mzfox-tab'; tabBtn.setAttribute('data-side', CFG.side);
-    tabBtn.setAttribute('aria-label', 'Bring the fox back'); tabBtn.innerHTML = MARK;
+    tabBtn.setAttribute('aria-label', 'Bring Moxy back'); tabBtn.innerHTML = MARK;
     document.body.appendChild(root); document.body.appendChild(tabBtn);
     closeBtn.addEventListener('click', function () { api.hide(); tabBtn.focus(); });
     tabBtn.addEventListener('click', function () { api.show(); hitBtn.focus(); });
@@ -531,6 +532,17 @@
 
     var R = buildMidPoly(); scene.add(R.root);
 
+    // a scratching post that rises in front of the fox for the scratch move; it turns with the fox
+    var post = new THREE.Group(), postS = 0; post.visible = false; post.position.set(0, 0, 1.32); R.root.add(post);
+    (function () {
+      function mat(hex, rough) { return new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: 0 }); }
+      var base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.47, 0.1, 24), mat(0x3d2419, 0.85)); base.position.y = 0.05; post.add(base);
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 1.9, 18), mat(0xdcc097, 0.95)); pole.position.y = 1.05; post.add(pole);
+      var rope = mat(0xc4a070, 0.95), ring = new THREE.TorusGeometry(0.17, 0.02, 6, 20);
+      for (var y = 0.22; y < 1.95; y += 0.115) { var r = new THREE.Mesh(ring, rope); r.rotation.x = Math.PI / 2; r.position.y = y; post.add(r); }
+      var cap = new THREE.Mesh(new THREE.SphereGeometry(0.23, 18, 12), mat(0xa84a24, 0.8)); cap.position.y = 2.03; cap.scale.y = 0.62; post.add(cap);
+    })();
+
     // soft contact shadow
     var shadow = (function () {
       var c = document.createElement('canvas'); c.width = c.height = 128;
@@ -651,6 +663,13 @@
         T.aRz -= e * (1.85 + 0.25 * Math.sin(t * 14)); T.aLz += e * (1.85 + 0.25 * Math.sin(t * 14 + 1)); T.aRx -= e * 0.4; T.aLx -= e * 0.4;
         T.yaw += 0.16 * Math.sin(t * 8) * e; T.happy = e > 0.25 ? 1 : 0; T.tailSpeed += 3 * e; T.hPitch -= 0.1 * e;
       } },
+      scratch: { dur: 4.4, run: function (u, T, t) {   // turns side-on, a post pops up, and it has a good scratch
+        var turn = env(u, 0.15, 0.15), up = ss((u - 0.13) / 0.11) * ss((0.87 - u) / 0.1), s = Math.sin(t * 13);
+        T.yaw += SIDE * 1.12 * turn; T.look = 1 - turn; T.post = ss((u - 0.07) / 0.1) * ss((0.93 - u) / 0.08);
+        T.aLx -= up * (1.55 + 0.5 * s); T.aRx -= up * (1.55 - 0.5 * s); T.aLz += up * 1.5; T.aRz -= up * 1.5;   // both paws up on the post, pulling down in turn
+        T.lean += 0.2 * up; T.squash -= 0.05 * up; T.hYaw -= SIDE * 0.5 * up; T.hPitch -= 0.1 * up; T.hRoll += (SIDE * 0.1 + 0.05 * s) * up;
+        T.happy = up > 0.5 ? 1 : 0; T.tailLift += 0.5 * up; T.tailSpeed += 2.5 * up; T.earX -= 0.2 * up;
+      } },
       boop: { dur: 0.6, run: function (u, T) {
         T.squash += 0.17 * Math.exp(-4.5 * u) * Math.cos(u * 13);
         if (u < 0.32) T.eye = 0;
@@ -665,6 +684,7 @@
     var act = null, sleeping = false, sleepW = 0, music = false, musicW = 0, mt = 0, musicUntil = 0, held = false;
     var S = { squash: 0, lean: 0, roll: 0, hYaw: 0, hPitch: 0, hRoll: 0, aLz: 0, aLx: 0, aRz: 0, aRx: 0, earLx: 0, earRx: 0, earLz: 0, earRz: 0, tailLift: 0 };
     var res = { y: 0, yaw: 0 }, cur = { y: 0, yaw: 0 };
+    var SIDE = CFG.side === 'right' ? -1 : 1;                     // which way is toward the page
     var BASE_YAW = CFG.side === 'right' ? -0.32 : 0.32;           // turned a little toward the page
     var GAZE0 = -BASE_YAW / 0.62;                                 // head offset that looks straight out of the screen
     var look = { x: GAZE0, y: 0, tx: GAZE0, ty: 0, last: -10 };
@@ -701,7 +721,7 @@
       play('think'); say(bag.pop(), 5.5);
       nextThought = time + 100 + Math.random() * 100;
     }
-    var AUTO = ['nod', 'think', 'wave', 'think', 'nod', 'shake', 'jump', 'spin', 'music'];
+    var AUTO = ['nod', 'think', 'wave', 'think', 'nod', 'shake', 'jump', 'spin', 'music', 'scratch'];
 
     /* ---------- one step of the performance ---------- */
     var fx = 0;                                   // particles in the air
@@ -722,7 +742,7 @@
       var awakeW = 1 - sleepW;
 
       var T = { y: 0, yaw: 0, squash: 0, lean: 0, roll: 0, hYaw: 0, hPitch: 0, hRoll: 0, aLz: 0, aLx: 0, aRz: 0, aRx: 0,
-                earX: 0, earZ: 0, earRx: 0, tailLift: 0, tailSpeed: 1, eye: 1, happy: 0, look: 1 };
+                earX: 0, earZ: 0, earRx: 0, tailLift: 0, tailSpeed: 1, eye: 1, happy: 0, look: 1, post: 0 };
 
       if (act) {
         act.t += dt;
@@ -794,6 +814,7 @@
       S.earLx += (T.earX - S.earLx) * k; S.earRx += (T.earX + T.earRx - S.earRx) * k;
       S.earLz += (T.earZ - S.earLz) * k; S.earRz += (T.earZ - S.earRz) * k;
       S.tailLift += (T.tailLift - S.tailLift) * k;
+      postS += (T.post - postS) * k; post.visible = postS > 0.02; if (post.visible) post.scale.setScalar(postS);
 
       var decay = Math.exp(-dt * 9); res.y *= decay; res.yaw *= decay;
       cur.y = T.y + res.y; cur.yaw = T.yaw + res.yaw;
