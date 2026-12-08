@@ -34,8 +34,16 @@
         <video id="reelVideo" muted loop playsinline preload="none" poster="/media/showreel-poster.jpg" aria-label="MOZS.AI game development showreel"
                data-src-sm="/media/showreel-720.mp4" data-src-lg="/media/showreel-1080.mp4"></video>
         <div class="reel-ctrl">
-          <button type="button" id="reelPlay" aria-pressed="false">Pause</button>
-          <button type="button" id="reelSound" aria-pressed="false">Sound on</button>
+          <button type="button" id="reelPlay" aria-pressed="false">
+            <svg class="ico-on" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5.5 3v10M10.5 3v10"/></svg>
+            <svg class="ico-off" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z"/></svg>
+            <span class="reel-lbl">Play</span>
+          </button>
+          <button type="button" id="reelSound" aria-pressed="false">
+            <svg class="ico-on" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z"/><path d="M10.5 6a2.8 2.8 0 0 1 0 4M12.3 4a5.6 5.6 0 0 1 0 8"/></svg>
+            <svg class="ico-off" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z"/><path d="M10.5 6l4 4M14.5 6l-4 4"/></svg>
+            <span class="reel-lbl">Unmute</span>
+          </button>
         </div>
       </div>
       <figcaption class="reel-cap"><span>Game development showreel</span><span class="mute">50 seconds</span></figcaption>
@@ -43,10 +51,10 @@
     <div class="stats">
       <div class="stat"><b>7<i>+</i></b><span>years in game development, mainly in Unreal Engine</span></div>
       <div class="stat"><b>7<i>+</i></b><span>live projects contributed to, across Steam, VR, Web3 and mobile</span></div>
-      <div class="stat"><b>50k<i>+</i></b><span>people in Charcadev, the game development community our game lead runs</span></div>
+      <div class="stat"><b>50k<i>+</i></b><span>people in Charcadev, the game development community we run</span></div>
     </div>
     <div class="credits">
-      <span class="kicker">Games and worlds our game lead has worked on</span>
+      <span class="kicker">Games and worlds our team has worked on</span>
       <div class="chips"><span>Warden's Will</span><span>Pera Coda</span><span>The Spaceminers</span><span>Virtua Metaverse</span><span>Cooper's Planet</span><span>NeosVR</span></div>
     </div>
   </div>

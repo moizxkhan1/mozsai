@@ -25,9 +25,12 @@ if (v && bPlay && bSound) {
   v.preload = 'metadata';
   let userPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sync = () => {
-    bPlay.textContent = v.paused ? 'Play' : 'Pause';
+    // the corner fox plays along while the reel is audible
+    if (window.MozsaiFox && window.MozsaiFox.music) window.MozsaiFox.music(!v.paused && !v.muted);
+    // icons swap in CSS off aria-pressed; only the text label changes here
+    bPlay.querySelector('.reel-lbl').textContent = v.paused ? 'Play' : 'Pause';
     bPlay.setAttribute('aria-pressed', String(!v.paused));
-    bSound.textContent = v.muted ? 'Sound on' : 'Sound off';
+    bSound.querySelector('.reel-lbl').textContent = v.muted ? 'Unmute' : 'Mute';
     bSound.setAttribute('aria-pressed', String(!v.muted));
   };
   const tryPlay = () => { const r = v.play(); if (r && r.catch) r.catch(sync); };
@@ -48,12 +51,32 @@ if (v && bPlay && bSound) {
   sync();
 }
 
-// marquee: the track repeats the visible project list so it can loop
+// marquee: the track repeats the project/brand list twice so it can loop;
+// an item with data-logo shows that logo (alt = the name), any other item shows as text
 const track = $('track'), projList = $('projList');
 if (track && projList) {
-  const items = projList.textContent.split(',').map((s) => s.trim()).filter(Boolean);
-  const span = (t) => { const el = document.createElement('span'); el.textContent = t; return el; };
-  [...items, ...items].forEach((t) => track.appendChild(span(t)));
+  const items = [...projList.querySelectorAll('li')];
+  let n = 0; // text items alternate between two styles (.alt), counted within one copy so both copies match
+  const make = (li, i) => {
+    const name = li.textContent.trim(), d = li.dataset;
+    if (d.logo) {
+      const img = document.createElement('img');
+      img.src = d.logo; img.alt = name; img.width = +d.w; img.height = +d.h;
+      img.loading = 'lazy'; img.decoding = 'async';
+      return img;
+    }
+    const el = document.createElement('span'); el.textContent = name;
+    if (i === 0) n = 0;
+    if (d.mark) {   // a small mark shown beside the name
+      const m = document.createElement('img');
+      m.src = d.mark; m.alt = ''; m.width = +d.w; m.height = +d.h; m.loading = 'lazy'; m.decoding = 'async';
+      el.prepend(m); el.className = 'marked'; return el;
+    }
+    if ('box' in d) el.className = 'boxed';   // a name set in a ruled box, as the company writes it
+    else if (n++ % 2) el.className = 'alt';
+    return el;
+  };
+  [...items, ...items].forEach((li, i) => track.appendChild(make(li, i % items.length)));
 }
 
 // copy buttons
@@ -98,8 +121,20 @@ if (form && status) {
     a.href = `mailto:${TO}?cc=${encodeURIComponent(CC)}&subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
     a.target = '_blank'; a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();
+    if (window.MozsaiFox) window.MozsaiFox.play('celebrate');
     status.hidden = false;
     status.innerHTML = `Your email app should open with the message ready to send. If it didn't, copy the message and send it to <b>${TO}</b>. <button class="copy" type="button" id="copyMsg">Copy message</button>`;
     $('copyMsg').addEventListener('click', (ev) => copyText(`To: ${TO}\nSubject: ${m.subject}\n\n${m.body}`, ev.currentTarget));
   });
+}
+
+// the corner fox waves once when the contact section comes into view
+const contact = $('contact');
+if (contact && 'IntersectionObserver' in window) {
+  const io = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    io.disconnect();
+    if (window.MozsaiFox) window.MozsaiFox.play('wave');
+  }, { threshold: 0.3 });
+  io.observe(contact);
 }
