@@ -13,7 +13,7 @@ const EASE = token('--ease', 'ease-out');
 // failed or slow script, or a visitor who prefers less motion, simply sees the finished page.
 const REVEAL = [
   '.sec-head > *', '.pk-group-head', '.sub-head', '.pk-note', '.marquee-head', '.marquee', '.reel', '.statement', '.credits',
-  '.doors > *', '.stats > *', '.ways > *', '.promises > *', '.pks > *', '.people > *', '.crew > *',
+  '.doors > *', '.stats > *', '.ways > *', '.promises > *', '.pks > *', '.people > *', '.crew',
   '.leaders > *', '.svc-grid > *', '.faq-grid > .side > *', '.faq > details', '.contact-grid > *',
 ].join(',');
 // numbered rows play as a sequence instead (rule, number, then text; see .sq in styles.css)
@@ -303,3 +303,16 @@ if (landing && navType === 'navigate') {
   });
 }
 if (!reduceMotion.matches && 'IntersectionObserver' in window) settled.then(setupReveal);
+
+// Team row: repeat the cards so the row can drift and loop. Without this (or with reduced motion) it stays a row you scroll by hand.
+{
+  const crew = document.getElementById('crew');
+  const track = crew && crew.querySelector('.crew-track');
+  if (track && !reduceMotion.matches) {
+    const cards = [...track.children];
+    cards.forEach((c) => { const k = c.cloneNode(true); k.setAttribute('aria-hidden', 'true'); track.appendChild(k); });
+    crew.style.setProperty('--crew-dur', `${cards.length * 9}s`);
+    crew.removeAttribute('tabindex');
+    crew.classList.add('is-moving');
+  }
+}
