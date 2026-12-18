@@ -8,12 +8,13 @@
  *    data-size="150"       width of the fox in pixels (90 to 260)
  *    data-every="14-26"    seconds between the moves it makes on its own ("off" for none)
  *    data-nap="90"         seconds without activity before it dozes off ("off" for never)
+ *    data-favour="game"   moves to make more often on this page, comma separated (also read from <body data-fox-favour>)
  *    data-greet="off"      skip the wave on a visitor's first page of the session
  *    data-thoughts="off"   no thought bubbles (otherwise one every couple of minutes)
  *    data-three="…"        where to load three.js r128 from, if you host it yourself
  *
  *  From your own code:
- *    MozsaiFox.play('wave')   wave, jump, spin, nod, shake, think, celebrate, music, scratch, sleep, or 'random'
+ *    MozsaiFox.play('wave')   wave, jump, spin, nod, shake, think, celebrate, music, scratch, build, science, game, sleep, or 'random'
  *    MozsaiFox.music(true) / MozsaiFox.music(false)   keep the music move going, e.g. while a video plays with sound
  *    MozsaiFox.say('Hello')   show a short thought bubble above the fox
  *    MozsaiFox.hide() / MozsaiFox.show()
@@ -39,6 +40,8 @@
     every: range(ds.every, 14, 26),
     nap: ds.nap === 'off' ? 0 : Math.max(10, parseFloat(ds.nap) || 90),
     greet: ds.greet !== 'off',
+    favour: [],
+    favourRaw: ds.favour || '',
     thoughts: ds.thoughts !== 'off',
     three: ds.three || 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
   };
@@ -51,7 +54,7 @@
     "One day Moxy will catch Moxy's own tail.", 'Snow is just very quiet rain.', 'Moxy is having a good day.',
     'Moxy heard something. It was Moxy.'
   ];
-  var MOVES = ['wave', 'jump', 'spin', 'nod', 'shake', 'think', 'celebrate', 'music', 'scratch'];
+  var MOVES = ['wave', 'jump', 'spin', 'nod', 'shake', 'think', 'celebrate', 'music', 'scratch', 'build', 'science', 'game'];
   function store(kind, key, val) {            // storage can be missing or blocked; the fox works without it
     try { var s = window[kind]; if (val === undefined) return s.getItem(key); if (val === null) s.removeItem(key); else s.setItem(key, val); } catch (e) {}
     return null;
@@ -64,7 +67,7 @@
     var st = document.createElement('style');
     st.textContent =
       '.mzfox,.mzfox-tab{position:fixed;z-index:2147483000;bottom:max(8px,env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}' +
-      '.mzfox{--w:' + CFG.size + 'px;width:var(--w);height:calc(var(--w)*1.32)}' +
+      '.mzfox{--w:' + CFG.size + 'px;width:var(--w);height:calc(var(--w)*1.46)}' +
       '.mzfox[data-side=right],.mzfox-tab[data-side=right]{right:max(14px,env(safe-area-inset-right))}' +
       '.mzfox[data-side=left],.mzfox-tab[data-side=left]{left:max(14px,env(safe-area-inset-left))}' +
       '.mzfox canvas{position:absolute;bottom:-6px;width:calc(var(--w)*2);height:calc(var(--w)*2.4);max-width:none;pointer-events:none;opacity:0;transition:opacity .5s}' +
@@ -364,7 +367,7 @@
         var tube = makeTube(5, 10, 20, function (t) { return lin(RR, t); }, function (t) { return cFur.clone().lerp(cSock, ss((t - 0.52) / 0.1)); });
         body.add(tube.mesh);
         var tip = V(0, -0.1, 0.11), up = V(0, 0.16, -0.1);
-        return { sh: sh, el: el, wr: wr, update: function () {
+        return { sh: sh, el: el, wr: wr, pts: tube.pts, update: function () {
           wr.updateWorldMatrix(true, false);
           toBody(sh, tube.pts[1]); toBody(el, tube.pts[2]); toBody(wr, tube.pts[3]); toBody(wr, tube.pts[4], tip);
           tube.pts[0].copy(tube.pts[1]).add(up); tube.update();
@@ -467,7 +470,7 @@
         var happy = new THREE.Mesh(arcG, arcMat); happy.position.set(0, -0.05, 0.03); happy.visible = false;
         var sleep = new THREE.Mesh(arcG, arcMat); sleep.rotation.z = Math.PI; sleep.position.set(0, 0.05, 0.03); sleep.visible = false;
         g.add(open, happy, sleep); g.scale.setScalar(1.15); head.add(g);
-        return { open: open, happy: happy, sleep: sleep };
+        return { open: open, happy: happy, sleep: sleep, at: g };
       });
 
       /* --- gadget: a headset with a boom mic, for a studio that makes games and AI agents.
@@ -505,9 +508,102 @@
         var micRing = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.014, 6, 16), accent); micRing.position.copy(boom.getPoint(0.96)); micRing.rotation.y = Math.PI / 2 + 0.5; headset.add(micRing);
       })();
 
+      /* --- props for the service moves: a robot to build, a laptop to work at, a controller to play with --- */
+      var graphite = solid(0x2b2623, 0.5), cream = solid(0xf1e4d3, 0.8), rust = solid(FUR, 0.6);
+      function popScale(o, v) { o.visible = v > 0.012; if (o.visible) o.scale.setScalar(v * (1 + 0.3 * Math.sin(Math.PI * Math.min(1, v)))); }
+
+      // Robot: goes together in four steps (body, head, arms, antenna), then its eyes light and it comes alive.
+      var robot = new THREE.Group(); robot.position.set(-1.08, 0, 0.98); robot.rotation.y = 0.4; robot.visible = false; root.add(robot);
+      var botEye = new THREE.MeshBasicMaterial({ color: 0x3a302c }), botParts = [], botArms = [], botBody = new THREE.Group(); botBody.scale.setScalar(1.4); robot.add(botBody);
+      (function () {
+        function part(y) { var g = new THREE.Group(); g.position.y = y; botBody.add(g); botParts.push(g); return g; }
+        var p0 = part(0.27);
+        p0.add(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.34, 20), cream));
+        var belt = new THREE.Mesh(new THREE.CylinderGeometry(0.226, 0.226, 0.05, 20), graphite); belt.position.y = -0.13; p0.add(belt);
+        var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), rust); lamp.position.set(0, 0.04, 0.19); p0.add(lamp);
+        [-1, 1].forEach(function (s) { var f = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), graphite); f.scale.set(1, 0.6, 1.3); f.position.set(s * 0.11, -0.21, 0.03); p0.add(f); });
+        var p1 = part(0.63);
+        var skull = new THREE.Mesh(new THREE.SphereGeometry(0.24, 22, 16), graphite); skull.scale.set(1.05, 0.78, 0.9); p1.add(skull);
+        var face = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), cream); face.scale.set(1.0, 0.62, 0.5); face.position.set(0, -0.01, 0.13); p1.add(face);
+        [-1, 1].forEach(function (s) { var e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), botEye); e.position.set(s * 0.085, 0, 0.225); p1.add(e); });
+        var p2 = part(0.31);
+        [-1, 1].forEach(function (s) {
+          var a = new THREE.Group(); a.position.set(s * 0.215, 0.07, 0); a.rotation.z = s * 0.3; p2.add(a); botArms.push(a);
+          var ag = new THREE.CylinderGeometry(0.04, 0.04, 0.2, 10); ag.translate(0, -0.1, 0); a.add(new THREE.Mesh(ag, graphite));
+          var hnd = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), rust); hnd.position.y = -0.22; a.add(hnd);
+        });
+        var p3 = part(0.8);
+        var rod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 8), graphite); rod.position.y = 0.08; p3.add(rod);
+        var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), rust); bulb.position.y = 0.18; p3.add(bulb);
+      })();
+
+      // Laptop: faces the fox, so the page sees the lid with the mark on it. Its screen really lights the fox's face.
+      var laptop = new THREE.Group(); laptop.position.set(0, 0, 1.0); laptop.visible = false; root.add(laptop);
+      var lapLid = new THREE.Group(); lapLid.position.set(0, 0.075, 0.3); laptop.add(lapLid);
+      var lapScreen = new THREE.MeshBasicMaterial({ color: 0x0c1412 });
+      var lapLight = new THREE.PointLight(0x8ff0d0, 0, 3.4, 1.4); lapLight.position.set(0, 0.5, 0.0); laptop.add(lapLight);
+      (function () {
+        var base = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.05, 0.62), graphite); base.position.y = 0.05; laptop.add(base);
+        var keys = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.012, 0.34), solid(0x4a423d, 0.7)); keys.position.set(0, 0.079, -0.06); laptop.add(keys);
+        var lid = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.6, 0.035), graphite); lid.position.y = 0.3; lapLid.add(lid);
+        var scr = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.5), lapScreen); scr.rotation.y = Math.PI; scr.position.set(0, 0.3, -0.019); lapLid.add(scr);
+        var mark = makeTag(solid(0xf7ecdf, 0.6), false, 0.3); mark.scale.z = 0.3; mark.position.set(0, 0.3, 0.018); lapLid.add(mark);
+      })();
+
+      // Game controller: sits between the two front paws wherever they go.
+      var pad = new THREE.Group(); pad.visible = false; body.add(pad);
+      (function () {
+        pad.add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.13, 0.26), graphite));
+        [-1, 1].forEach(function (s) { var g = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14), graphite); g.scale.set(1, 0.6, 1.15); g.position.set(s * 0.27, -0.01, -0.03); pad.add(g); });
+        var dh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.03, 0.05), cream), dv = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.15), cream);
+        dh.position.set(-0.25, 0.095, -0.03); dv.position.copy(dh.position); pad.add(dh, dv);
+        [[0.2, -0.03], [0.3, -0.09], [0.3, 0.03]].forEach(function (b) { var m = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 8), rust); m.scale.y = 0.6; m.position.set(b[0], 0.098, b[1]); pad.add(m); });
+        var led = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc27a })); led.position.set(0, 0.068, -0.04); pad.add(led);
+      })();
+
+      // Lab goggles: drop over the eyes for the mad-scientist move, lenses lit by the screen.
+      var goggles = new THREE.Group(); goggles.visible = false; head.add(goggles);
+      var lensMat = new THREE.MeshBasicMaterial({ color: 0x9ff5dc, transparent: true, opacity: 0.3, depthWrite: false });
+      (function () {
+        var c = [];
+        eyes.forEach(function (e) {
+          var h = new THREE.Group(); h.position.copy(e.at.position); h.quaternion.copy(e.at.quaternion); goggles.add(h);
+          var rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.042, 10, 30), graphite); rim.position.z = 0.15; h.add(rim);
+          var lens = new THREE.Mesh(new THREE.CircleGeometry(0.245, 26), lensMat); lens.position.z = 0.15; h.add(lens);
+          c.push(V(0, 0, 0.15).applyQuaternion(h.quaternion).add(h.position));
+        });
+        var d = c[1].clone().sub(c[0]), len = d.length() - 0.5, bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, Math.max(0.02, len), 8), graphite);
+        bridge.position.copy(c[0]).add(c[1]).multiplyScalar(0.5); bridge.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); goggles.add(bridge);
+      })();
+
+      var pw = { robot: 0, parts: [0, 0, 0, 0], eyes: 0, alive: 0, laptop: 0, glow: 0, pad: 0, goggles: 0 };
+      var cEyeOff = new THREE.Color(0x3a302c), cEyeOn = new THREE.Color(0xffc27a), cScrOff = new THREE.Color(0x0c1412), cScrOn = new THREE.Color(0x9ff5dc);
+      // PR says which props the current move wants; everything eases in and out from here.
+      function props(PR, dt, time) {
+        var k = 1 - Math.exp(-dt * 11), i;
+        pw.robot += ((PR.robot ? 1 : 0) - pw.robot) * k; popScale(robot, pw.robot);
+        if (robot.visible) {
+          for (i = 0; i < 4; i++) { pw.parts[i] += ((PR.stage > i ? 1 : 0) - pw.parts[i]) * k; popScale(botParts[i], pw.parts[i]); }
+          pw.eyes += ((PR.stage >= 5 ? 1 : 0) - pw.eyes) * k; botEye.color.copy(cEyeOff).lerp(cEyeOn, pw.eyes * (0.85 + 0.15 * Math.sin(time * 9)));
+          pw.alive += ((PR.alive ? 1 : 0) - pw.alive) * k;
+          var al = pw.alive;
+          botBody.position.y = 0.12 * Math.abs(Math.sin(time * 8)) * al; botBody.rotation.z = 0.08 * Math.sin(time * 8) * al;
+          botArms[0].rotation.z = -0.3 - al * (2.1 + 0.45 * Math.sin(time * 13)); botArms[1].rotation.z = 0.3 + al * 0.5;
+          botParts[3].rotation.z = 0.3 * Math.sin(time * 11) * al;
+        } else { pw.parts[0] = pw.parts[1] = pw.parts[2] = pw.parts[3] = pw.eyes = pw.alive = 0; }
+        pw.laptop += ((PR.laptop ? 1 : 0) - pw.laptop) * k; popScale(laptop, pw.laptop);
+        pw.glow += ((PR.laptop ? PR.glow : 0) - pw.glow) * (1 - Math.exp(-dt * 14));
+        var fl = pw.glow * (0.8 + 0.2 * Math.sin(time * 37) * Math.sin(time * 13.7));
+        lapLight.intensity = 1.5 * fl * pw.laptop; lapScreen.color.copy(cScrOff).lerp(cScrOn, Math.min(1, fl));
+        lapLid.rotation.x = -Math.PI / 2 + (Math.PI / 2 + 0.32) * ss(pw.laptop * 1.3);
+        pw.pad += ((PR.pad ? 1 : 0) - pw.pad) * k; popScale(pad, pw.pad);
+        pw.goggles += ((PR.goggles ? 1 : 0) - pw.goggles) * k; popScale(goggles, pw.goggles); lensMat.opacity = 0.16 + 0.3 * Math.min(1, fl);
+      }
+
       var YAW = -0.9, CURL = [-0.85, -0.9, -0.8];
       return {
         root: root, body: body, bodyMesh: bodyMesh, headPivot: headPivot, headY: 1.52, earL: earL, earR: earR, eyes: eyes, headset: headset, cups: cups,
+        robot: robot, laptop: laptop, pad: pad, props: props,
         beat: function (phase, w) {                 // phase 0..1 within one beat, w = how much the music is on
           var pulse = Math.exp(-4 * phase);
           for (var i = 0; i < 2; i++) {
@@ -518,12 +614,16 @@
         update: function () {
           body.updateWorldMatrix(true, false); inv.copy(body.matrixWorld).invert();
           updateTail(); legL.update(); legR.update();
+          if (pad.visible) {                        // the controller rides between the paws
+            var a = legL.pts[4], b = legR.pts[4];
+            pad.position.set((a.x + b.x) / 2, (a.y + b.y) / 2 + 0.1, (a.z + b.z) / 2 - 0.02); pad.rotation.set(0.55, 0, Math.atan2(a.y - b.y, a.x - b.x));
+          }
         },
         pose: function (S, P) {
           // The shared arm channels become paw lifts: shoulder swings forward, elbow folds, wrist relaxes.
           var rR = Math.max(0, -S.aRz), rL = Math.max(0, S.aLz), fR = Math.max(0, -S.aRx), fL = Math.max(0, -S.aLx), bR = Math.max(0, S.aRx), bL = Math.max(0, S.aLx);
-          legR.sh.rotation.set(-(0.64 * rR + 0.3 * fR) + 0.3 * bR, 0, -0.2 * rR); legR.el.rotation.x = -(0.5 * rR + 0.34 * fR); legR.wr.rotation.x = 0.35 * rR + 0.3 * fR;
-          legL.sh.rotation.set(-(0.64 * rL + 0.3 * fL) + 0.3 * bL, 0, 0.2 * rL); legL.el.rotation.x = -(0.5 * rL + 0.34 * fL); legL.wr.rotation.x = 0.35 * rL + 0.3 * fL;
+          legR.sh.rotation.set(-(0.64 * rR + 0.3 * fR) + 0.3 * bR, 0, -0.2 * rR + 0.34 * S.pinch); legR.el.rotation.x = -(0.5 * rR + 0.34 * fR); legR.wr.rotation.x = 0.35 * rR + 0.3 * fR;
+          legL.sh.rotation.set(-(0.64 * rL + 0.3 * fL) + 0.3 * bL, 0, 0.2 * rL - 0.34 * S.pinch); legL.el.rotation.x = -(0.5 * rL + 0.34 * fL); legL.wr.rotation.x = 0.35 * rL + 0.3 * fL;
           tail[0].rotation.set(-1.5 + S.tailLift * 0.7, YAW + 0.1 * P.amp * Math.sin(P.phase), 0);
           for (var i = 1; i < 4; i++) tail[i].rotation.set(S.tailLift * 0.25 + (i === 3 ? 0.16 * P.amp * Math.max(0, Math.sin(P.phase - 1.6)) : 0), 0, CURL[i - 1] + 0.15 * P.amp * Math.sin(P.phase - i * 0.8));
         }
@@ -620,6 +720,48 @@
       }
     }
 
+    // Small icons that pop out of the props: sparks, gears, scraps of code, lightning.
+    var bitTex = (function () {
+      function mk(draw) { var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'); x.lineJoin = x.lineCap = 'round'; draw(x); return new THREE.CanvasTexture(c); }
+      function poly(x, pts, fill) { x.beginPath(); pts.forEach(function (p, i) { if (i) x.lineTo(p[0], p[1]); else x.moveTo(p[0], p[1]); }); x.closePath(); x.fillStyle = fill; x.fill(); }
+      function text(s, col) { return mk(function (x) { x.font = '700 ' + (s.length > 2 ? 27 : 36) + 'px ui-monospace, Menlo, Consolas, monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = col; x.fillText(s, 32, 33); }); }
+      return {
+        star: mk(function (x) { var p = []; for (var i = 0; i < 10; i++) { var r = i % 2 ? 12 : 28, a = i * Math.PI / 5 - Math.PI / 2; p.push([32 + r * Math.cos(a), 32 + r * Math.sin(a)]); } poly(x, p, '#f0a23a'); }),
+        bolt: mk(function (x) { poly(x, [[38, 4], [14, 36], [29, 36], [22, 60], [50, 24], [34, 24]], '#f6c445'); }),
+        gear: mk(function (x) { x.translate(32, 32); x.fillStyle = '#7a6d65'; for (var i = 0; i < 8; i++) { x.rotate(Math.PI / 4); x.fillRect(-6, -28, 12, 14); } x.beginPath(); x.arc(0, 0, 20, 0, TAU); x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(0, 0, 8, 0, TAU); x.fill(); }),
+        c1: text('</>', '#1f9e86'), c2: text('{ }', '#c75f33'), c3: text('01', '#1f9e86')
+      };
+    })();
+    var bits = [];
+    (function () {
+      for (var i = 0; i < 18; i++) {
+        var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bitTex.star, transparent: true, opacity: 0, depthWrite: false }));
+        sp.visible = false; scene.add(sp); bits.push({ s: sp, t: 0, life: 1, v: V(), g: 0, size: 0.2, spin: 0 });
+      }
+    })();
+    function emitBit(kind, p, vx, vy, vz, life, size, g, spin) {
+      for (var i = 0; i < bits.length; i++) if (!bits[i].s.visible) {
+        var b = bits[i]; b.s.material.map = bitTex[kind]; b.s.position.copy(p); b.v.set(vx, vy, vz);
+        b.t = 0; b.life = life; b.size = size; b.g = g || 0; b.spin = spin || 0; b.s.material.rotation = 0; b.s.material.opacity = 0; b.s.visible = true; return;
+      }
+    }
+    function tickBits(dt) {
+      var n = 0;
+      for (var i = 0; i < bits.length; i++) {
+        var b = bits[i]; if (!b.s.visible) continue;
+        b.t += dt; var u = b.t / b.life;
+        if (u >= 1) { b.s.visible = false; b.s.material.opacity = 0; continue; }
+        n++; b.v.y -= b.g * dt; b.s.position.addScaledVector(b.v, dt);
+        b.s.scale.setScalar(b.size * (0.6 + 0.5 * ss(u / 0.25))); b.s.material.rotation += b.spin * dt;
+        b.s.material.opacity = ss(u / 0.1) * ss((1 - u) / 0.35);
+      }
+      return n;
+    }
+    // What the current move wants on stage, and one-off cues inside a move.
+    var PR = { robot: 0, stage: 0, alive: 0, laptop: 0, glow: 0, pad: 0, goggles: 0 }, wp = V();
+    function once(a, id, at) { if (a.t >= at && !a.ev[id]) { a.ev[id] = 1; return true; } return false; }
+    function rnd(a, b) { return a + Math.random() * (b - a); }
+
     // Each move writes offsets into the frame's target pose T. u runs 0..1, t is seconds.
     var ACTIONS = {
       wave: { dur: 2.1, run: function (u, T, t) {
@@ -670,6 +812,56 @@
         T.lean += 0.2 * up; T.squash -= 0.05 * up; T.hYaw -= SIDE * 0.5 * up; T.hPitch -= 0.1 * up; T.hRoll += (SIDE * 0.1 + 0.05 * s) * up;
         T.happy = up > 0.5 ? 1 : 0; T.tailLift += 0.5 * up; T.tailSpeed += 2.5 * up; T.earX -= 0.2 * up;
       } },
+      build: { dur: 5.4, mid: true, run: function (u, T, t, a) {       // product: tinker a little robot together, then it wakes up
+        var e = env(u, 0.07, 0.08), i, q;
+        PR.robot = t < 4.95 ? 1 : 0; PR.stage = t < 0.55 ? 0 : Math.min(5, 1 + Math.floor((t - 0.55) / 0.6));
+        T.look = 1 - e; T.hYaw -= 0.42 * e; T.hPitch += 0.3 * e; T.lean += 0.04 * e; T.tailSpeed += e;
+        var work = e * (1 - ss((t - 3.2) / 0.3)), tap = Math.max(0, Math.sin(TAU * (t - 0.55) / 0.6 + Math.PI / 2));
+        T.aRz -= work * (1.0 - 0.38 * tap); T.aRx -= work * 0.2; T.hPitch += 0.05 * tap * work; T.earX += 0.06 * tap * work;
+        for (i = 1; i <= 5; i++) if (PR.stage >= i && once(a, 's' + i, 0)) {                // sparks as each part goes on
+          R.robot.getWorldPosition(wp); wp.y += 0.25 + 0.14 * i;
+          for (q = 0; q < 3; q++) emitBit(q ? 'star' : 'gear', wp, rnd(-0.9, 0.9), rnd(0.6, 1.5), rnd(0, 0.5), 0.7, q ? 0.16 : 0.22, 2.5, rnd(-4, 4));
+        }
+        var joy = env((t - 3.3) / 1.75, 0.15, 0.2);
+        PR.alive = t > 3.3 && t < 4.95 ? 1 : 0;
+        T.happy = joy > 0.3 ? 1 : 0; T.hPitch -= 0.26 * joy; T.pinch += 0.5 * joy;
+        T.aRz -= 1.25 * joy * (0.85 + 0.15 * Math.sin(t * 15)); T.aLz += 1.25 * joy * (0.85 + 0.15 * Math.sin(t * 15 + 1.3));
+        T.y += 0.12 * Math.abs(Math.sin(t * 8)) * joy; T.tailSpeed += 2 * joy;
+      } },
+      science: { dur: 5.2, mid: true, run: function (u, T, t, a) {     // AI: frantic mad-scientist typing, then it works
+        var e = env(u, 0.07, 0.08), i;
+        PR.laptop = t < 4.75 ? 1 : 0; PR.goggles = t > 0.15 && t < 4.8 ? 1 : 0;
+        var typing = ss((t - 0.4) / 0.3) * (1 - ss((t - 3.25) / 0.2)), eureka = env((t - 3.3) / 1.5, 0.12, 0.22);
+        var kk = Math.sin(t * (17 + 12 * ss((t - 0.5) / 2.6)));
+        PR.glow = 0.3 + 0.75 * typing + 1.1 * eureka;
+        T.look = 1 - e; T.hPitch += (0.3 - 0.56 * eureka) * e; T.lean += 0.12 * e * (1 - eureka); T.earX -= 0.3 * typing; T.eye -= 0.3 * typing;
+        T.hYaw += (0.1 * Math.sin(t * 3.1) + 0.05 * Math.sin(t * 19)) * typing; T.hRoll += (0.09 * Math.sin(t * 5.3) + 0.04 * Math.sin(t * 23)) * typing + 0.05 * Math.sin(t * 27) * eureka;
+        T.aRz -= typing * (0.5 + 0.11 * kk) + 1.9 * eureka; T.aLz += typing * (0.5 - 0.11 * kk) + 1.9 * eureka; T.pinch += 0.35 * typing;
+        T.squash += 0.025 * Math.sin(t * 27) * eureka; T.happy = eureka > 0.3 ? 1 : 0; T.tailSpeed += 0.6 * typing + 3 * eureka;
+        if (typing > 0.6 && t > a.next) {                                                    // scraps of code float up off the screen
+          a.next = t + 0.16; R.laptop.getWorldPosition(wp); wp.x += rnd(-0.9, 0.9); wp.y += rnd(0.5, 0.9); wp.z += 0.1;
+          emitBit(['c1', 'c2', 'c3'][Math.floor(Math.random() * 3)], wp, rnd(-0.15, 0.15), rnd(0.8, 1.2), 0, 1.5, 0.36, 0, 0);
+        }
+        for (i = 0; i < 6; i++) if (once(a, 'z' + i, 3.3 + i * 0.17)) {                      // lightning when it works
+          R.laptop.getWorldPosition(wp); wp.x += (i % 2 ? 1 : -1) * rnd(0.6, 1.25); wp.y += rnd(0.6, 2.2);
+          emitBit('bolt', wp, 0, 0.2, 0, 0.34, rnd(0.6, 0.85), 0, 0);
+        }
+      } },
+      game: { dur: 5.0, mid: true, run: function (u, T, t, a) {        // gaming: leaning into every turn, then a win
+        var e = env(u, 0.07, 0.09), i;
+        PR.pad = t < 4.6 ? 1 : 0;
+        var hold = ss((t - 0.2) / 0.35) * (1 - ss((t - 4.55) / 0.25)), win = env((t - 3.35) / 1.25, 0.14, 0.22), playing = hold * (1 - ss((t - 3.25) / 0.2));
+        var s1 = Math.sin(t * 4.3), s2 = Math.sin(t * 7.1 + 1), mash = ss((t - 2.2) / 0.3);
+        T.aRz -= hold * (1.18 + 0.06 * Math.sin(t * (19 + 12 * mash)) * playing + 0.85 * win);
+        T.aLz += hold * (1.18 + 0.06 * Math.sin(t * (23 + 12 * mash) + 2) * playing + 0.85 * win); T.pinch += 0.7 * hold;
+        T.look = 1 - e * 0.7; T.roll += 0.08 * s1 * playing; T.hRoll += 0.17 * s1 * playing; T.hYaw += 0.12 * s2 * playing; T.hPitch += 0.14 * playing - 0.28 * win;
+        T.eye -= 0.18 * playing; T.earX += 0.07 * playing; T.lean += 0.06 * playing; T.tailSpeed += 0.8 * playing + 3 * win;
+        T.happy = win > 0.3 ? 1 : 0; T.y += 0.4 * Math.abs(Math.sin((t - 3.35) * Math.PI * 2.4)) * win;
+        for (i = 0; i < 5; i++) if (once(a, 'w' + i, 3.4 + i * 0.16)) {                       // stars for the win
+          R.headPivot.getWorldPosition(wp); wp.x += rnd(-1, 1); wp.y += rnd(0.5, 1.3); wp.z += 0.4;
+          emitBit('star', wp, rnd(-0.3, 0.3), rnd(0.4, 0.9), 0, 0.9, rnd(0.22, 0.34), 0, rnd(-3, 3));
+        }
+      } },
       boop: { dur: 0.6, run: function (u, T) {
         T.squash += 0.17 * Math.exp(-4.5 * u) * Math.cos(u * 13);
         if (u < 0.32) T.eye = 0;
@@ -682,7 +874,7 @@
 
     /* ---------- state ---------- */
     var act = null, sleeping = false, sleepW = 0, music = false, musicW = 0, mt = 0, musicUntil = 0, held = false;
-    var S = { squash: 0, lean: 0, roll: 0, hYaw: 0, hPitch: 0, hRoll: 0, aLz: 0, aLx: 0, aRz: 0, aRx: 0, earLx: 0, earRx: 0, earLz: 0, earRz: 0, tailLift: 0 };
+    var S = { squash: 0, lean: 0, roll: 0, hYaw: 0, hPitch: 0, hRoll: 0, aLz: 0, aLx: 0, aRz: 0, aRx: 0, earLx: 0, earRx: 0, earLz: 0, earRz: 0, tailLift: 0, pinch: 0 };
     var res = { y: 0, yaw: 0 }, cur = { y: 0, yaw: 0 };
     var SIDE = CFG.side === 'right' ? -1 : 1;                     // which way is toward the page
     var BASE_YAW = CFG.side === 'right' ? -0.32 : 0.32;           // turned a little toward the page
@@ -699,7 +891,7 @@
     function startAct(name) {
       // carry over where the body is, and let it settle, so interrupting never pops
       res.y = cur.y; res.yaw = Math.atan2(Math.sin(cur.yaw), Math.cos(cur.yaw));
-      act = name ? { name: name, t: 0, def: ACTIONS[name] } : null;
+      act = name ? { name: name, t: 0, def: ACTIONS[name], ev: {}, next: 0 } : null;
       if (act && act.def.start) act.def.start();
     }
     function pick(list) { var n; do { n = list[Math.floor(Math.random() * list.length)]; } while (n === lastMove && list.length > 1); return n; }
@@ -710,7 +902,7 @@
       if (name === 'music') { startAct(null); setMusic(true); }
       else if (ACTIONS[name]) { if (music) setMusic(false); startAct(name); }
       else return;
-      lastMove = name;
+      lastMove = name; lastActive = time;
       if (CFG.every) nextAuto = time + between(CFG.every);
     }
     // moves it makes unprompted lean gentle; a click can get any of them
@@ -721,7 +913,9 @@
       play('think'); say(bag.pop(), 5.5);
       nextThought = time + 100 + Math.random() * 100;
     }
-    var AUTO = ['nod', 'think', 'wave', 'think', 'nod', 'shake', 'jump', 'spin', 'music', 'scratch'];
+    var favRaw = CFG.favourRaw || (document.body && document.body.getAttribute('data-fox-favour')) || '';
+    CFG.favour = favRaw.split(',').map(function (x) { return x.trim(); }).filter(function (x) { return ACTIONS[x]; });
+    var AUTO = ['nod', 'think', 'wave', 'think', 'nod', 'shake', 'jump', 'spin', 'music', 'scratch', 'build', 'science', 'game'].concat(CFG.favour, CFG.favour);
 
     /* ---------- one step of the performance ---------- */
     var fx = 0;                                   // particles in the air
@@ -742,11 +936,12 @@
       var awakeW = 1 - sleepW;
 
       var T = { y: 0, yaw: 0, squash: 0, lean: 0, roll: 0, hYaw: 0, hPitch: 0, hRoll: 0, aLz: 0, aLx: 0, aRz: 0, aRx: 0,
-                earX: 0, earZ: 0, earRx: 0, tailLift: 0, tailSpeed: 1, eye: 1, happy: 0, look: 1, post: 0 };
+                earX: 0, earZ: 0, earRx: 0, tailLift: 0, tailSpeed: 1, eye: 1, happy: 0, look: 1, post: 0, pinch: 0 };
+      PR.robot = PR.stage = PR.alive = PR.laptop = PR.glow = PR.pad = PR.goggles = 0;
 
       if (act) {
         act.t += dt;
-        if (act.t >= act.def.dur) { act = null; busyUntil = time + 0.8; } else act.def.run(act.t / act.def.dur, T, act.t);
+        if (act.t >= act.def.dur) { act = null; busyUntil = time + 0.8; } else act.def.run(act.t / act.def.dur, T, act.t, act);
       }
 
       // idle life: breath, wandering gaze, following the pointer
@@ -769,7 +964,7 @@
         R.beat((mt * 2) % 1, mw);
         if (music && mt > noteNext) { spawnNote(); noteNext = mt + 0.25; }
       }
-      fx = 0;
+      fx = tickBits(dt);
       for (i = 0; i < notes.length; i++) {
         var nt = notes[i]; if (!nt.s.visible) continue;
         nt.t += dt; var nu = nt.t / nt.life;
@@ -813,7 +1008,7 @@
       S.aLz += (T.aLz - S.aLz) * k; S.aLx += (T.aLx - S.aLx) * k; S.aRz += (T.aRz - S.aRz) * k; S.aRx += (T.aRx - S.aRx) * k;
       S.earLx += (T.earX - S.earLx) * k; S.earRx += (T.earX + T.earRx - S.earRx) * k;
       S.earLz += (T.earZ - S.earLz) * k; S.earRz += (T.earZ - S.earRz) * k;
-      S.tailLift += (T.tailLift - S.tailLift) * k;
+      S.tailLift += (T.tailLift - S.tailLift) * k; S.pinch += (T.pinch - S.pinch) * k;
       postS += (T.post - postS) * k; post.visible = postS > 0.02; if (post.visible) post.scale.setScalar(postS);
 
       var decay = Math.exp(-dt * 9); res.y *= decay; res.yaw *= decay;
@@ -834,6 +1029,7 @@
       tailPhase += dt * 1.7 * Math.max(0.1, T.tailSpeed) * idle;
       P.breath = breath; P.phase = tailPhase; P.amp = 0.6 + 0.4 * Math.min(2.5, T.tailSpeed);
       R.pose(S, P);
+      R.props(PR, dt, time);
 
       var mode = sleepW > 0.55 ? 'sleep' : (T.happy ? 'happy' : 'open');
       for (i = 0; i < 2; i++) {
@@ -859,8 +1055,8 @@
       }
     }
 
-    /* ---------- camera: the fox stands on the bottom edge, with headroom for jumps, notes and confetti ---------- */
-    var VIEW_H = 6.6, target = new THREE.Vector3(0, 3.12, 0), camDist = 10;
+    /* ---------- camera: headroom above for jumps, notes and confetti; floor in front for the laptop and robot ---------- */
+    var VIEW_H = 6.6, target = new THREE.Vector3(0, 2.74, 0), camDist = 10;
     function fit() {
       var w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
       renderer.setSize(w, h, false); camera.aspect = w / h;

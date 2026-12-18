@@ -1,6 +1,96 @@
 // Shared behaviour for every page of the landing site. Each block checks that its elements exist.
 const $ = (id) => document.getElementById(id);
 
+// motion tokens come from styles.css (:root), so CSS and script share one set of timings
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const rootStyle = getComputedStyle(document.documentElement);
+const token = (name, fallback) => rootStyle.getPropertyValue(name).trim() || fallback;
+const DUR2 = parseFloat(token('--dur-2', '300')), DUR3 = parseFloat(token('--dur-3', '560'));
+const EASE = token('--ease', 'ease-out');
+
+// scroll reveal: blocks below the fold rise and fade in once as they reach the viewport.
+// Blocks already on screen are left alone, and nothing is hidden unless this code runs, so a
+// failed or slow script, or a visitor who prefers less motion, simply sees the finished page.
+const REVEAL = [
+  '.sec-head > *', '.pk-group-head', '.sub-head', '.pk-note', '.marquee-head', '.marquee', '.reel', '.statement', '.credits',
+  '.doors > *', '.stats > *', '.ways > *', '.promises > *', '.pks > *', '.people > *', '.crew > *',
+  '.leaders > *', '.svc-grid > *', '.faq-grid > .side > *', '.faq > details', '.contact-grid > *',
+].join(',');
+// numbered rows play as a sequence instead (rule, number, then text; see .sq in styles.css)
+const SEQUENCE = '.steps > .step, .why > div';
+function setupReveal() {
+  const STAGGER = 70, MAX_STEPS = 5;
+  const show = (el, n) => {
+    const seq = el.classList.contains('sq');
+    // a sequence item is timed in CSS from --i; a plain block gets its delay directly
+    const delay = seq ? 0 : n * STAGGER, total = seq ? n * 140 + 260 + DUR2 : DUR3 + delay;
+    if (seq) el.style.setProperty('--i', n); else el.style.setProperty('--rv-d', `${delay}ms`);
+    el.classList.add('in');
+    // once it has landed, drop the classes so the element is back to its plain styles
+    setTimeout(() => {
+      el.classList.remove('rv', 'sq', 'in');
+      el.style.removeProperty('--rv-d'); el.style.removeProperty('--i');
+    }, total + 60);
+  };
+  const io = new IntersectionObserver((entries) => {
+    const perParent = new Map();   // siblings that arrive together are staggered, in document order
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      const n = perParent.get(e.target.parentElement) || 0;
+      perParent.set(e.target.parentElement, n + 1);
+      show(e.target, Math.min(n, MAX_STEPS));
+    });
+  }, { rootMargin: '0px 0px -8% 0px' });
+  const fold = window.innerHeight;
+  const hide = (cls) => (el) => {
+    if (el.getBoundingClientRect().top < fold) return;   // on screen (or above it) at load: leave visible
+    el.classList.add(cls);
+    io.observe(el);
+  };
+  document.querySelectorAll(REVEAL).forEach(hide('rv'));
+  document.querySelectorAll(SEQUENCE).forEach(hide('sq'));
+  // set in the same task as the classes above, so the hidden state never paints over visible content
+  document.documentElement.classList.add('motion');
+}
+
+// FAQ: <details> opens and closes with an eased height and a fade, keeping native semantics
+// (keyboard, find-in-page auto-expand). Clicking mid-animation reverses from where it is.
+document.querySelectorAll('.faq details').forEach((d) => {
+  const sum = d.querySelector('summary'), body = sum && sum.nextElementSibling;
+  if (!sum || !body || !d.animate) return;
+  let height = null, fade = null;
+  sum.addEventListener('click', (e) => {
+    if (reduceMotion.matches) return;   // native, instant toggle
+    e.preventDefault();
+    const closing = d.open && !d.classList.contains('closing');
+    const from = d.offsetHeight, fromOpacity = d.open ? getComputedStyle(body).opacity : '0';
+    if (height) height.cancel();
+    if (fade) fade.cancel();
+    d.style.overflow = 'hidden';
+    let to;
+    if (closing) {
+      d.classList.add('closing');
+      to = sum.offsetHeight + d.offsetHeight - d.clientHeight;   // summary plus the borders
+    } else {
+      d.classList.remove('closing');
+      d.open = true;
+      to = d.offsetHeight;
+    }
+    height = d.animate({ height: [`${from}px`, `${to}px`] }, { duration: DUR2, easing: EASE });
+    fade = body.animate(closing
+      ? { opacity: [fromOpacity, 0] }
+      : { opacity: [fromOpacity, 1], transform: ['translateY(-4px)', 'none'] },
+    { duration: closing ? DUR2 * 0.6 : DUR2, easing: EASE, fill: closing ? 'forwards' : 'none' });
+    height.onfinish = () => {
+      if (closing) { d.open = false; d.classList.remove('closing'); if (fade) fade.cancel(); fade = null; }
+      d.style.overflow = '';
+      height = null;
+    };
+    if (!closing) fade.onfinish = () => { fade = null; };
+  });
+});
+
 // header
 const top = $('top'), btn = $('menuBtn'), nav = $('nav');
 if (top && btn && nav) {
@@ -14,6 +104,48 @@ if (top && btn && nav) {
     btn.textContent = open ? 'Close' : 'Menu';
   });
   nav.querySelectorAll('a').forEach((a) => a.addEventListener('click', close));
+}
+
+// current nav item: the link for this page (aria-current="page"), or, while one of the sections the nav
+// links to on this page is under the header, that section's link (aria-current="location"). One at a time.
+// A section counts as current when it spans a single line a little below the header, so two sections that
+// are both partly visible never flicker between each other; at the very bottom of the page the last linked
+// section on screen wins, since a short final section can't scroll up to that line.
+if (top && nav) {
+  const links = [...nav.querySelectorAll('a')];
+  const here = (a) => a.pathname.replace(/index\.html$/, '') === location.pathname.replace(/index\.html$/, '');
+  const pageLink = links.find((a) => !a.hash && here(a)) || null;
+  const spied = links
+    .filter((a) => a.hash && here(a))
+    .map((a) => [a, document.getElementById(a.hash.slice(1))])
+    .filter(([, sec]) => sec)
+    .sort(([, x], [, y]) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  let current;
+  const mark = (link) => {
+    if (link === current) return;
+    current = link;
+    links.forEach((a) => {
+      if (a === link) a.setAttribute('aria-current', a === pageLink ? 'page' : 'location');
+      else a.removeAttribute('aria-current');
+    });
+  };
+  // a handful of rect reads per scroll event; attributes are only written when the item changes
+  const spy = () => {
+    const line = top.getBoundingClientRect().bottom + Math.min(window.innerHeight * 0.3, 240);
+    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    let hit = null;
+    spied.forEach(([a, sec]) => {
+      const r = sec.getBoundingClientRect();
+      if ((r.top <= line && r.bottom > line) || (atEnd && r.top < window.innerHeight && r.bottom > 0)) hit = a;
+    });
+    mark(hit || pageLink);
+  };
+  spy();
+  if (spied.length) {
+    window.addEventListener('scroll', spy, { passive: true });
+    window.addEventListener('resize', spy, { passive: true });
+    if (document.fonts) document.fonts.ready.then(spy);
+  }
 }
 
 // showreel (game development page): autoplays muted when on screen, pauses when off screen
@@ -83,7 +215,14 @@ if (track && projList) {
 async function copyText(text, el) {
   try {
     await navigator.clipboard.writeText(text);
-    if (el) { const old = el.textContent; el.textContent = 'Copied'; setTimeout(() => { el.textContent = old; }, 1600); }
+    if (el) {
+      // the original label is kept once, so a second click while it says "Copied" still restores it
+      const label = el.dataset.label || (el.dataset.label = el.textContent);
+      el.textContent = 'Copied';
+      el.classList.add('copied');
+      clearTimeout(el.copiedTimer);
+      el.copiedTimer = setTimeout(() => { el.textContent = label; el.classList.remove('copied'); }, 1600);
+    }
     return true;
   } catch (e) { return false; }
 }
@@ -138,3 +277,29 @@ if (contact && 'IntersectionObserver' in window) {
   }, { threshold: 0.3 });
   io.observe(contact);
 }
+
+// Once the web font has settled the layout (and the marquee above has been built):
+// 1. a page opened from a cross-page link such as /#team or /game-development/#reel lands on its section
+//    directly. Smooth scrolling on arrival would glide from the top towards a position measured before the
+//    layout settled, and could stop short or overshoot. Skipped if the visitor has already started scrolling,
+//    and on reload or back/forward, where the browser restores the previous position.
+// 2. reveal is set up, so "on screen at load" is measured against the final positions. Until then every
+//    block is simply visible.
+void document.body.offsetHeight;   // lay out now so any font loads have started before we wait on them
+const settled = document.fonts ? document.fonts.ready : Promise.resolve();
+const navType = ((performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}).type;
+let landing = null;
+try { landing = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) { /* malformed hash */ }
+if (landing && navType === 'navigate') {
+  const html = document.documentElement;
+  let userMoved = false;
+  const moved = () => { userMoved = true; };
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((t) => window.addEventListener(t, moved, { once: true, passive: true }));
+  html.style.scrollBehavior = 'auto';
+  landing.scrollIntoView();
+  settled.then(() => {
+    if (!userMoved) landing.scrollIntoView();
+    html.style.scrollBehavior = '';
+  });
+}
+if (!reduceMotion.matches && 'IntersectionObserver' in window) settled.then(setupReveal);
