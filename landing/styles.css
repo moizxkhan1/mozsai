@@ -362,6 +362,7 @@ textarea{min-height:96px; resize:vertical}
 
 /* the wider team, under the co-founder cards on the home page: smaller, simpler cards, 3 / 2 / 1 across */
 .sub-head{margin-top:56px}
+.team-sec{padding-top:0} .team-sec .sub-head{margin-top:0}
 /* Team row: one line of larger cards. Scrolls by hand by default; site.js adds .is-moving to make it drift and loop. */
 .crew{margin-top:24px; overflow-x:auto; scrollbar-width:thin; scrollbar-color:var(--night-mute) transparent}
 .crew:focus-visible{outline:2px solid var(--rust); outline-offset:4px}
